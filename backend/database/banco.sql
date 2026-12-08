@@ -108,7 +108,7 @@ ENGINE = InnoDB;
 CREATE TABLE IF NOT EXISTS `tb_turno` (
   `tur_id` INT NOT NULL AUTO_INCREMENT,
   `tur_somacartas` INT NULL,
-  `tur_status` ENUM("Jogando", "Estourou", "Ganhou", "Perdeu") NULL,
+  `tur_status` ENUM("Jogando", "Estourou", "Ganhou", "Perdeu", "Parou", "Empatou", "Blackjack") NULL,
   `par_id` INT NULL,
   `rod_id` INT NULL,
   PRIMARY KEY (`tur_id`),
