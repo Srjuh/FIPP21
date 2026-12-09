@@ -10,7 +10,7 @@ export default class ParticipanteRepository {
   // Busca participantes de uma sala
   async obterParticipantesSala(salaId) {
     let sql =
-      "select * from tb_participante where sal_id = ? and par_dtsaida is NULL";
+      "select par_id, usu_id, par_saldo, par_dtsaida from tb_participante where sal_id = ? and par_dtsaida is NULL";
     let valores = [salaId];
 
     let result = await this.#banco.ExecutaComando(sql, valores);

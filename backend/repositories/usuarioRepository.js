@@ -25,9 +25,15 @@ export default class UsuarioRepository {
         return false;
     }
 
-    async obterTodos() {
-        let sql = "select usu_id, usu_nome, usu_email from tb_usuario";
-        return await this.#banco.ExecutaComando(sql, []);
+    async obterTodos(usuId) {
+        let salas = await this.#banco.ExecutaComando(
+            "select sal_id from tb_participante where usu_id = ? and par_dtsaida is null", [usuId]);
+        if(salas.length === 0) return [];
+
+        let sql = `select distinct u.usu_id, u.usu_nome from tb_usuario u
+            inner join tb_participante p on p.usu_id = u.usu_id
+            where p.sal_id in (?) and p.par_dtsaida is null`;
+        return await this.#banco.ExecutaComando(sql, [salas.map(sala => sala.sal_id)]);
     }
 
     // Validação por Email e Senha

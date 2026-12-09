@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import "dotenv/config";
 import mysql from "mysql2/promise";
 import BlackjackRepository from "../repositories/blackjackRepository.js";
@@ -25,9 +24,9 @@ test("finalização grava dealer, aposta e saldo atomicamente no MySQL", {
         await conn.query("CREATE TEMPORARY TABLE tb_aposta (apo_valor DECIMAL(10,2), par_id INT, rod_id INT)");
         await conn.query('CREATE TEMPORARY TABLE tb_turno (tur_somacartas INT, tur_status ENUM("Jogando","Estourou","Ganhou","Perdeu"), par_id INT NULL, rod_id INT)');
         await conn.query("CREATE TEMPORARY TABLE tb_carta (car_codigo VARCHAR(10), car_imagem VARCHAR(200), car_ordem INT, car_visivel ENUM('S','N'), car_valor INT, car_naipe VARCHAR(20), par_id INT NULL, rod_id INT)");
-        const migracao = await readFile(new URL("../database/ajustes_blackjack.sql", import.meta.url), "utf8");
-        await conn.query("INSERT INTO tb_rodada VALUES (1, NULL), (2, NULL)");
+        await conn.query("INSERT INTO tb_rodada VALUES (1, NULL), (2, NULL), (3, NULL)");
         await conn.query("INSERT INTO tb_participante (par_id, par_saldo) VALUES (1, 1000)");
+        await conn.query("INSERT INTO tb_participante (par_id, par_saldo) VALUES (1001, 1000), (1002, 1000), (1003, 1000)");
 
         const banco = { conexao: { promise: () => ({ getConnection: async () => ({
             beginTransaction: () => conn.beginTransaction(),
@@ -44,8 +43,6 @@ test("finalização grava dealer, aposta e saldo atomicamente no MySQL", {
         await usuarios.cadastrarUsuario(usuario);
         assert.ok(await usuarios.obterPorEmailSenha("pessoa@example.com", "senha"));
         assert.equal(await usuarios.obterPorEmailSenha("pessoa@example.com", "errada"), null);
-        const [listagem] = await usuarios.obterTodos();
-        assert.equal(Object.hasOwn(listagem, "usu_senha"), false);
         await conn.query("INSERT INTO tb_usuario (usu_nome, usu_email, usu_senha) VALUES ('Antigo', 'antigo@example.com', 'senha-antiga')");
         assert.ok(await usuarios.obterPorEmailSenha("antigo@example.com", "senha-antiga"));
         const [[antigo]] = await conn.query("SELECT usu_senha FROM tb_usuario WHERE usu_email = 'antigo@example.com'");
@@ -56,12 +53,16 @@ test("finalização grava dealer, aposta e saldo atomicamente no MySQL", {
         assert.ok(sala.salaId > 0);
         const entrada = await salas.entrarSala(sala.salaId, usuario.id);
         assert.ok(entrada.participanteId);
+        const listagem = await usuarios.obterTodos(usuario.id);
+        assert.deepEqual(listagem.map(u => u.usu_nome), ["Pessoa"]);
+        assert.equal(Object.hasOwn(listagem[0], "usu_email"), false);
+        assert.equal(Object.hasOwn(listagem[0], "usu_senha"), false);
         const [[participante]] = await conn.query("SELECT par_saldo FROM tb_participante WHERE par_id = ?", [entrada.participanteId]);
         assert.equal(Number(participante.par_saldo), 1000);
         assert.equal(await salas.sairSala(sala.salaId, usuario.id), true);
         const repo = new BlackjackRepository(banco);
         assert.equal(await repo.verificarEstrutura(), false);
-        await conn.query(migracao);
+        await conn.query('ALTER TABLE tb_turno MODIFY tur_status ENUM("Jogando","Estourou","Ganhou","Perdeu","Parou","Empatou","Blackjack") NULL');
         assert.equal(await repo.verificarEstrutura(), true);
         const jogador = { parId: 1, aposta: 50, somaCartas: 21, status: "Blackjack", lucro: 75 };
         const carta = { codigo: "AS", imagem: "imagem", ordem: 1, visivel: "S", valor: 11, naipe: "SPADES", parId: null, rodId: 1 };
@@ -79,6 +80,16 @@ test("finalização grava dealer, aposta e saldo atomicamente no MySQL", {
         const [[rodada]] = await conn.query("SELECT rod_dtfim FROM tb_rodada WHERE rod_id = 2");
         assert.equal(apostas.total, 0);
         assert.equal(rodada.rod_dtfim, null);
+
+        await repo.finalizarRodada(3, { dealerPontos: 18, jogadores: [
+            { parId: 1001, aposta: 50, somaCartas: 19, status: "Ganhou", lucro: 50 },
+            { parId: 1002, aposta: 75, somaCartas: 17, status: "Perdeu", lucro: -75 },
+            { parId: 1003, aposta: 30, somaCartas: 18, status: "Empatou", lucro: 0 }
+        ] }, []);
+        const [saldos] = await conn.query(
+            "SELECT par_saldo FROM tb_participante WHERE par_id IN (1001, 1002, 1003) ORDER BY par_id");
+        assert.deepEqual(saldos.map(p => Number(p.par_saldo)), [1050, 925, 1000]);
+        await assert.rejects(repo.finalizarRodada(3, { dealerPontos: 18, jogadores: [] }, []), /já foi finalizada/);
     } finally {
         await conn.end();
     }

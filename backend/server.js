@@ -7,6 +7,7 @@ import { createServer } from "http";
 import { fileURLToPath } from "url";
 import cors from "cors";
 import { iniciarWebSocket } from "./websocket.js";
+import { blackjackController } from "./controllers/blackjackController.js";
 
 // Importação das rotas
 import loginRouter from "./routes/loginRoute.js";
@@ -42,7 +43,9 @@ server.use("/rodada", rodadaRouter);
 server.use("/blackjack", blackjackRouter);
 
 const httpServer = createServer(server);
-iniciarWebSocket(httpServer);
+iniciarWebSocket(httpServer, {
+  aoDesconectar: (salaId, participanteId) => blackjackController.sairDaSala(salaId, participanteId)
+});
 httpServer.listen(5000, function () {
   console.log("servidor web em funcionamento!");
 });

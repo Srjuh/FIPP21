@@ -6,6 +6,17 @@ export default class Database {
     #conexao;
 
     get conexao() {
+        if (!this.#conexao) {
+            this.#conexao = mysql.createPool({
+                host: process.env.DB_HOST,
+                database: process.env.DB_NAME,
+                user: process.env.DB_USER,
+                password: process.env.DB_PASSWORD,
+                idleTimeout: 30000,
+                maxIdle: 5,
+                connectionLimit: 50
+            });
+        }
         return this.#conexao;
     }
 
@@ -13,19 +24,8 @@ export default class Database {
         this.#conexao = conexao;
     }
 
-    constructor() {
-        this.#conexao = mysql.createPool({
-            host: process.env.DB_HOST,
-            database: process.env.DB_NAME,
-            user: process.env.DB_USER,
-            password: process.env.DB_PASSWORD,
-            idleTimeout: 30000,
-            connectionLimit: 50
-        });
-    }
-
     ExecutaComando(sql, valores) {
-        var cnn = this.#conexao;
+        var cnn = this.conexao;
 
         return new Promise(function(res, rej) {
             cnn.query(sql, valores, function(error, results, fields) {
@@ -38,7 +38,7 @@ export default class Database {
     }
 
     ExecutaComandoNonQuery(sql, valores) {
-        var cnn = this.#conexao;
+        var cnn = this.conexao;
 
         return new Promise(function(res, rej) {
             cnn.query(sql, valores, function(error, results, fields) {
@@ -51,7 +51,7 @@ export default class Database {
     }
 
     ExecutaComandoLastInserted(sql, valores) {
-        var cnn = this.#conexao;
+        var cnn = this.conexao;
 
         return new Promise(function(res, rej) {
             cnn.query(sql, valores, function(error, results, fields) {

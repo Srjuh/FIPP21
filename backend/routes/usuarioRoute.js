@@ -15,7 +15,7 @@ router.get("/me", auth.validar, (req, res) => {
 
 router.get("/", auth.validar, (req, res) => {
     // #swagger.tags = ['Usuário']
-    // #swagger.description = 'Lista todos os usuários cadastrados'
+    // #swagger.description = 'Lista nomes dos participantes ativos nas salas do usuário'
     // #swagger.security = [{ "cookieAuth": [] }]
     controller.obterTodos(req, res);
 })

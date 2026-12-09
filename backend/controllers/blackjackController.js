@@ -39,7 +39,7 @@ export default class BlackjackController {
             }
 
             if(!await this.#Repo.verificarEstrutura()){
-                throw new ErroBlackjack("BANCO_DESATUALIZADO", "Execute o script database/ajustes_blackjack.sql antes de jogar.", 503);
+                throw new ErroBlackjack("BANCO_DESATUALIZADO", "Confira os status de tb_turno no modelo database/banco.sql antes de jogar.", 503);
             }
 
             let participantes = await this.#Repo.obterParticipantesAtivos(salaId);

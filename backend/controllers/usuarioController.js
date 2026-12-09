@@ -10,7 +10,7 @@ export default class UsuarioController {
 
     async obterTodos(req, res){
         try {
-            let usuarios = await this.#usuRepo.obterTodos();
+            let usuarios = await this.#usuRepo.obterTodos(req.usuario.id);
             return res.status(200).json(usuarios);
         } catch(ex) {
             console.log(ex);

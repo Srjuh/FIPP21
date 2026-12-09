@@ -67,7 +67,7 @@ O sistema utiliza **WebSocket** para comunicação em tempo real durante as part
 
 1. Use Node.js 18 ou superior e um banco MySQL.
 2. Crie o banco e execute [banco.sql](backend/database/banco.sql). Em bancos já existentes, confira o modelo antes de executar qualquer script.
-3. Execute também [ajustes_blackjack.sql](backend/database/ajustes_blackjack.sql) no banco. Ele amplia os status de `tb_turno` para registrar empate, blackjack e a parada do dealer. Sem esse ajuste, o backend não inicia novas rodadas.
+3. Confira se `tb_turno.tur_status` inclui `Parou`, `Empatou` e `Blackjack`, como em [banco.sql](backend/database/banco.sql). Um banco criado com esse script já contém esses valores. Em um banco antigo, examine o modelo e os dados antes de qualquer ajuste; não execute alterações automaticamente.
 4. Na pasta `backend`, copie `.env.exemplo` para `.env` e preencha as configurações do banco e `JWT_SECRET`. Para um frontend em outra origem, configure `FRONTEND_ORIGIN`, por exemplo `http://localhost:3000`.
 5. Execute `npm install` e `npm start` na pasta `backend`. A API utiliza a porta 5000 e a documentação fica em `http://localhost:5000/docs`.
 
@@ -98,6 +98,8 @@ Após o login, conecte ao mesmo servidor em `ws://localhost:5000/ws` com o cooki
 
 O servidor confirma com `inscrito` apenas se o usuário estiver ativo na sala. Eventos `rodada`, `participante_entrou`, `participante_saiu` e `rodada_cancelada` são enviados aos inscritos daquela sala. Ações do jogo continuam sendo feitas pela API REST. Em navegador, configure `FRONTEND_ORIGIN` para permitir uma origem diferente da API.
 
+Se todas as conexões de um participante caírem, o servidor aguarda 30 segundos. Caso ele não se reconecte, sua participação na rodada é encerrada: na fase de apostas ele fica fora; durante sua jogada, sua mão para. Ele continua na sala e pode participar da próxima rodada. Outra aba conectada impede essa ação.
+
 ## Testes
 
 Na pasta `backend`, execute `npm test`. Para incluir o teste MySQL em tabelas temporárias, configure o `.env` e execute no PowerShell:
@@ -112,3 +114,5 @@ O teste cria tabelas temporárias isoladas na conexão e não altera as tabelas 
 ## Projeto acadêmico
 
 Projeto desenvolvido como atividade bimestral da **FIPP/UNOESTE**.
+
+Para estudar a implementação e preparar a apresentação, consulte o [guia de arquitetura e a trilha de estudo](docs/estudo/01-ARQUITETURA.md).

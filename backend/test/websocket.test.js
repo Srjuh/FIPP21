@@ -22,6 +22,7 @@ test("WebSocket autentica, restringe inscrição e envia eventos apenas aos part
             return sala === 7 ? { par_id: 1 } : null;
         } }
     });
+
     await new Promise(resolve => http.listen(0, "127.0.0.1", resolve));
     const url = `ws://127.0.0.1:${http.address().port}/ws`;
     const ws = new WebSocket(url, { headers: { Cookie: "token-pfs2=valido" } });
@@ -66,6 +67,58 @@ test("WebSocket autentica, restringe inscrição e envia eventos apenas aos part
     } finally {
         ws.close();
         await once(ws, "close");
+        await new Promise(resolve => wsServer.close(resolve));
+        await new Promise(resolve => http.close(resolve));
+    }
+});
+
+test("desconexão aguarda reconexão e só libera a rodada sem outra aba ativa", async () => {
+    const http = createServer();
+    const chamadas = [];
+    const wsServer = iniciarWebSocket(http, {
+        autenticar: async () => ({ id: 1 }),
+        repo: { obterParticipanteUsuario: async () => ({ par_id: 7 }) },
+        esperaDesconexao: 50,
+        aoDesconectar: async (...args) => { chamadas.push(args); }
+    });
+    await new Promise(resolve => http.listen(0, "127.0.0.1", resolve));
+    const url = `ws://127.0.0.1:${http.address().port}/ws`;
+    const clientes = [];
+    async function conectar() {
+        const ws = new WebSocket(url, { headers: { Cookie: "token-pfs2=valido" } });
+        clientes.push(ws);
+        await once(ws, "open");
+        const resposta = once(ws, "message");
+        ws.send(JSON.stringify({ tipo: "entrar", salaId: 3 }));
+        assert.equal(JSON.parse((await resposta)[0]).tipo, "inscrito");
+        return ws;
+    }
+    async function fechar(ws) {
+        const fechado = once(ws, "close");
+        ws.close();
+        await fechado;
+    }
+    const aguardar = () => new Promise(resolve => setTimeout(resolve, 120));
+    try {
+        const primeira = await conectar();
+        await fechar(primeira);
+        const reconectada = await conectar();
+        await aguardar();
+        assert.deepEqual(chamadas, []);
+
+        const outraAba = await conectar();
+        await fechar(reconectada);
+        await aguardar();
+        assert.deepEqual(chamadas, []);
+
+        await fechar(outraAba);
+        await aguardar();
+        assert.deepEqual(chamadas, [[3, 7]]);
+    } finally {
+        removerDaSala(3, 1);
+        for(const ws of clientes) {
+            if(ws.readyState === WebSocket.OPEN) await fechar(ws);
+        }
         await new Promise(resolve => wsServer.close(resolve));
         await new Promise(resolve => http.close(resolve));
     }
